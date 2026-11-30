@@ -76,8 +76,6 @@ Generate vsix package:
 npm run vsix
 ```
 
-Packaging cleans the client and server bundle output directories so stale bundles are not included.
-
 Verify that the packaged files match the reviewed VSIX baseline:
 
 ```cmd
