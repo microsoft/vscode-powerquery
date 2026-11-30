@@ -203,6 +203,86 @@ describe(`StandardLibrary`, () => {
 const additionalSymbolJsonStr: string = `[{"name":"ExtensionTest.Contents","documentation":null,"completionItemKind":3,"functionParameters":[{"name":"message","type":"nullable text","isRequired":false,"isNullable":true,"caption":null,"description":null,"sampleValues":null,"allowedValues":null,"defaultValue":null,"fields":null,"enumNames":null,"enumCaptions":null}],"isDataSource":true,"type":"any"}]`;
 
 describe(`moduleLibraryUpdated`, () => {
+    afterEach(() => {
+        ModuleLibraryUtils.clearCache();
+        LibraryUtils.clearCache();
+        PQLS.AnalysisUtils.clearCache();
+    });
+
+    for (const roots of [
+        ["file:///workspace/a", "file:///workspace/b"],
+        ["file:///workspace/b", "file:///workspace/a"],
+    ]) {
+        it(`isolates module symbols when ${roots[0]} is requested first`, () => {
+            const symbols: PQLS.LibrarySymbol.LibrarySymbol[] = JSON.parse(additionalSymbolJsonStr);
+
+            for (const root of roots) {
+                ModuleLibraryUtils.onModuleAdded(root, [{ ...symbols[0], name: `${root}.Contents` }]);
+            }
+
+            for (const root of roots) {
+                const library: PQLS.Library.ILibrary = SettingsUtils.getLibrary(`${root}/query.pq`);
+
+                const definitions: ReadonlyMap<string, PQLS.Library.TLibraryDefinition> =
+                    library.libraryDefinitions.dynamicLibraryDefinitions();
+
+                expect([...definitions.keys()]).to.deep.equal([`${root}.Contents`]);
+                expect(SettingsUtils.getLibrary(`${root}/other.pq`)).to.equal(library);
+            }
+        });
+    }
+
+    it(`uses the most specific module scope without matching sibling prefixes`, () => {
+        const symbols: PQLS.LibrarySymbol.LibrarySymbol[] = JSON.parse(additionalSymbolJsonStr);
+        ModuleLibraryUtils.onModuleAdded("file:///workspace/root", [{ ...symbols[0], name: "Parent.Contents" }]);
+
+        ModuleLibraryUtils.onModuleAdded("file:///workspace/root/nested/", [
+            { ...symbols[0], name: "Nested.Contents" },
+        ]);
+
+        const parent: PQLS.Library.ILibrary = SettingsUtils.getLibrary("file:///workspace/root/query.pq");
+        const nested: PQLS.Library.ILibrary = SettingsUtils.getLibrary("file:///workspace/root/nested/query.pq");
+        const sibling: PQLS.Library.ILibrary = SettingsUtils.getLibrary("file:///workspace/root-other/query.pq");
+
+        expect([...parent.libraryDefinitions.dynamicLibraryDefinitions().keys()]).to.deep.equal(["Parent.Contents"]);
+        expect([...nested.libraryDefinitions.dynamicLibraryDefinitions().keys()]).to.deep.equal(["Nested.Contents"]);
+        expect(sibling.libraryDefinitions.dynamicLibraryDefinitions().size).to.equal(0);
+    });
+
+    it(`does not reuse analyses after module symbols change at the same document version`, async () => {
+        const uri: string = "file:///workspace/root/query.pq";
+        const scope: string = "file:///workspace/root";
+        const symbols: PQLS.LibrarySymbol.LibrarySymbol[] = JSON.parse(additionalSymbolJsonStr);
+        const document: PQLS.TextDocument = PQLS.textDocument(uri, 1, "ExtensionTest.Contents");
+        ModuleLibraryUtils.onModuleAdded(scope, symbols);
+
+        const originalSettings: AnalysisSettings = SettingsUtils.createAnalysisSettings(
+            SettingsUtils.getLibrary(uri),
+            PQP.Trace.NoOpTraceManagerInstance,
+        );
+
+        const original: PQLS.Analysis = PQLS.AnalysisUtils.analysis(document, originalSettings);
+        expect(PQLS.AnalysisUtils.analysis(document, originalSettings)).to.equal(original);
+
+        ModuleLibraryUtils.onModuleAdded(scope, [{ ...symbols[0], name: "Replacement.Contents" }]);
+        LibraryUtils.clearCache();
+
+        const library: PQLS.Library.ILibrary = SettingsUtils.getLibrary(uri);
+
+        const updated: PQLS.Analysis = PQLS.AnalysisUtils.analysis(
+            document,
+            SettingsUtils.createAnalysisSettings(library, PQP.Trace.NoOpTraceManagerInstance),
+        );
+
+        expect(updated).not.to.equal(original);
+
+        await assertHoverContentEquals(
+            "Replacement.Con|tents",
+            "[library function] Replacement.Contents: (message: optional nullable text) => any",
+            library,
+        );
+    });
+
     describe(`single export`, () => {
         it(`SDK call format`, () => {
             const libraryJson: PQLS.LibrarySymbol.LibrarySymbol[] = JSON.parse(additionalSymbolJsonStr);

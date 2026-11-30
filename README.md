@@ -21,6 +21,12 @@ Displays function documentation if it exists, and validates the types for functi
 
 ![Parameter hints](imgs/parameterHints.png)
 
+## Module symbols in multi-root workspaces
+
+Module symbols registered by other extensions are scoped to their workspace URI. Documents use the most specific
+registered scope containing them; sibling roots do not share module symbols. Documents in the same scope share a
+cached library, which is refreshed when configuration or library symbols change.
+
 ## Code formatting
 
 Provides a formatter for the "Format Document" (Alt + Shift + F) command.

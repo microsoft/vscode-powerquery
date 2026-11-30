@@ -138,7 +138,12 @@ export function getServerSettings(): ServerSettings {
 }
 
 export function getLibrary(uri: string): PQLS.Library.ILibrary {
-    const cacheKey: string = LibraryUtils.createCacheKey(serverSettings.locale, serverSettings.mode);
+    const cacheKey: string = LibraryUtils.createCacheKey(
+        serverSettings.locale,
+        serverSettings.mode,
+        ModuleLibraryUtils.getModuleScope(uri),
+    );
+
     const result: PQLS.Library.ILibrary | undefined = LibraryUtils.getLibrary(cacheKey);
 
     if (result) {

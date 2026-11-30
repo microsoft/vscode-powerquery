@@ -19,11 +19,12 @@ export const SdkLibrarySymbols: ReadonlyMap<string, ReadonlyArray<PQLS.LibrarySy
 ]);
 
 export function clearCache(): void {
+    // PQLS replaces cached analyses on the next request when their library identity changes.
     libraryByCacheKey.clear();
 }
 
-export function createCacheKey(locale: string, mode: string): string {
-    return `${locale};${mode}`;
+export function createCacheKey(locale: string, mode: string, moduleScope: string | undefined): string {
+    return JSON.stringify([locale, mode, moduleScope]);
 }
 
 export function createLibrary(
