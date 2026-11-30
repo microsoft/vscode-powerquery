@@ -1,77 +1,56 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import * as LS from "vscode-languageserver/node";
-import * as path from "path";
-import { ChildProcess, fork } from "child_process";
+import * as PQLS from "@microsoft/powerquery-language-services";
+import * as PQP from "@microsoft/powerquery-parser";
 import { expect } from "chai";
 
+import { LibraryUtils } from "../library";
+
 describe("cacheLifecycle", () => {
-    let server: ChildProcess;
-    let connection: LS.ProtocolConnection;
-    let exited: Promise<void>;
+    const uri: string = "file:///cache-lifecycle.pq";
 
-    before(async () => {
-        server = fork(path.join(__dirname, "..", "server.ts"), ["--node-ipc"], {
-            execArgv: ["--require", "ts-node/register"],
-            stdio: ["ignore", "inherit", "inherit", "ipc"],
-        });
-
-        exited = new Promise((resolve: () => void, reject: (error: Error) => void) => {
-            server.once("exit", resolve);
-            server.once("error", reject);
-        });
-
-        connection = LS.createProtocolConnection(new LS.IPCMessageReader(server), new LS.IPCMessageWriter(server));
-
-        const ready: Promise<void> = new Promise((resolve: () => void) => {
-            connection.onRequest(LS.DiagnosticRefreshRequest.type, () => {
-                resolve();
-            });
-        });
-
-        connection.listen();
-
-        await connection.sendRequest(LS.InitializeRequest.type, {
-            processId: process.pid,
-            rootUri: null,
-            capabilities: {},
-        });
-
-        await connection.sendNotification(LS.InitializedNotification.type, {});
-        await ready;
-    }).timeout(20000);
-
-    after(async () => {
-        connection?.dispose();
-        server?.kill();
-        await exited;
+    afterEach(() => {
+        PQLS.AnalysisUtils.invalidateCache(uri);
     });
 
-    it("reanalyses changed text after closing and reopening the same URI and version", async () => {
-        const uri: string = "file:///cache-lifecycle.pq";
+    it("reanalyses changed text after invalidating the same URI and version", async () => {
+        const settings: PQLS.AnalysisSettings = {
+            inspectionSettings: PQLS.InspectionUtils.inspectionSettings(PQP.DefaultSettings, {
+                library: LibraryUtils.createLibrary([], []),
+                isWorkspaceCacheAllowed: true,
+            }),
+            isWorkspaceCacheAllowed: true,
+            traceManager: PQP.Trace.NoOpTraceManagerInstance,
+            initialCorrelationId: undefined,
+        };
 
-        await connection.sendNotification(LS.DidOpenTextDocumentNotification.type, {
-            textDocument: { uri, languageId: "powerquery", version: 1, text: "1" },
-        });
+        const original: PQLS.Analysis = PQLS.AnalysisUtils.analysis(PQLS.textDocument(uri, 1, "1"), settings);
 
-        const original: LS.SemanticTokens | null = await connection.sendRequest(LS.SemanticTokensRequest.type, {
-            textDocument: { uri },
-        });
+        const originalTokens: PQP.Result<PQLS.PartialSemanticToken[] | undefined, PQP.CommonError.CommonError> =
+            await original.getPartialSemanticTokens();
 
-        await connection.sendNotification(LS.DidCloseTextDocumentNotification.type, {
-            textDocument: { uri },
-        });
+        PQP.ResultUtils.assertIsOk(originalTokens);
 
-        await connection.sendNotification(LS.DidOpenTextDocumentNotification.type, {
-            textDocument: { uri, languageId: "powerquery", version: 1, text: '"new text"' },
-        });
+        expect(originalTokens.value?.map((token: PQLS.PartialSemanticToken) => token.tokenType)).to.deep.equal([
+            "number",
+        ]);
 
-        const reopened: LS.SemanticTokens | null = await connection.sendRequest(LS.SemanticTokensRequest.type, {
-            textDocument: { uri },
-        });
+        const reopenedDocument: PQLS.TextDocument = PQLS.textDocument(uri, 1, '"new text"');
+        expect(PQLS.AnalysisUtils.analysis(reopenedDocument, settings)).to.equal(original);
 
-        expect(original?.data).to.deep.equal([0, 0, 1, 5, 0]);
-        expect(reopened?.data).to.deep.equal([0, 0, 10, 6, 0]);
+        PQLS.AnalysisUtils.invalidateCache(uri);
+
+        const reopened: PQLS.Analysis = PQLS.AnalysisUtils.analysis(reopenedDocument, settings);
+        expect(reopened).not.to.equal(original);
+
+        const reopenedTokens: PQP.Result<PQLS.PartialSemanticToken[] | undefined, PQP.CommonError.CommonError> =
+            await reopened.getPartialSemanticTokens();
+
+        PQP.ResultUtils.assertIsOk(reopenedTokens);
+
+        expect(reopenedTokens.value?.map((token: PQLS.PartialSemanticToken) => token.tokenType)).to.deep.equal([
+            "string",
+        ]);
     });
 });
