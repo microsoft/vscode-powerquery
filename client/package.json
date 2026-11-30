@@ -20,7 +20,7 @@
         "link:start": "npm link && npm uninstall @microsoft/powerquery-parser @microsoft/powerquery-language-services && git clean -xdf && npm install && npm link @microsoft/powerquery-parser @microsoft/powerquery-language-services",
         "link:stop": "npm unlink @microsoft/powerquery-parser @microsoft/powerquery-language-services && git clean -xdf && npm install && npm install @microsoft/powerquery-parser@latest @microsoft/powerquery-language-services@latest --save-exact",
         "lint": "eslint src --ext ts",
-        "webpack-prod": "webpack --mode production",
+        "webpack-prod": "webpack --mode production --output-clean",
         "webpack-dev": "webpack --watch --mode development"
     },
     "main": "lib\\extension",
