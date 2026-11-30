@@ -156,8 +156,6 @@ describe("semanticTokens", () => {
             expect(sortByPosition(abridgeTokens(tokens))).to.deep.equal([
                 // List.Count (invocation)
                 { tokenType: "function", tokenModifiers: [], range: "0:0-0:10" },
-                // List.Count (library ref)
-                { tokenType: "variable", tokenModifiers: ["defaultLibrary"], range: "0:0-0:10" },
                 // 1
                 { tokenType: "number", tokenModifiers: [], range: "0:12-0:13" },
             ]);
@@ -237,8 +235,6 @@ describe("semanticTokens", () => {
                 { tokenType: "keyword", tokenModifiers: [], range: "0:17-0:19" },
                 // f (invocation)
                 { tokenType: "function", tokenModifiers: [], range: "0:20-0:21" },
-                // f (ref)
-                { tokenType: "variable", tokenModifiers: [], range: "0:20-0:21" },
                 // 1
                 { tokenType: "number", tokenModifiers: [], range: "0:22-0:23" },
             ]);
@@ -269,8 +265,6 @@ describe("semanticTokens", () => {
                 { tokenType: "keyword", tokenModifiers: [], range: "0:27-0:29" },
                 // f (invocation)
                 { tokenType: "function", tokenModifiers: [], range: "0:30-0:31" },
-                // f (ref)
-                { tokenType: "variable", tokenModifiers: [], range: "0:30-0:31" },
                 // 1
                 { tokenType: "number", tokenModifiers: [], range: "0:32-0:33" },
             ]);
