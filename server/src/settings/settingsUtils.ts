@@ -15,7 +15,13 @@ let serverSettings: ServerSettings = DefaultServerSettings;
 let hasConfigurationCapability: boolean = false;
 
 export async function initializeServerSettings(connection: LS.Connection): Promise<void> {
-    serverSettings = await fetchConfigurationSettings(connection);
+    const settings: ServerSettings = await fetchConfigurationSettings(connection);
+
+    if (serverSettings.isWorkspaceCacheAllowed && !settings.isWorkspaceCacheAllowed) {
+        PQLS.AnalysisUtils.clearCache();
+    }
+
+    serverSettings = settings;
 }
 
 export function createAnalysisSettings(
