@@ -10,17 +10,29 @@ export function clearCache(): void {
 }
 
 export function getAsDynamicLibraryDefinitions(
-    uri: string,
+    scope: string | undefined,
 ): () => ReadonlyMap<string, PQLS.Library.TLibraryDefinition> {
-    return () => {
-        for (const [connectorUri, libraryDefinitions] of moduleLibraryByUri.entries()) {
-            if (uri.startsWith(connectorUri)) {
-                return libraryDefinitions;
-            }
-        }
+    const definitions: ReadonlyMap<string, PQLS.Library.TLibraryDefinition> =
+        scope === undefined ? new Map() : (moduleLibraryByUri.get(scope) ?? new Map());
 
-        return new Map();
-    };
+    return () => definitions;
+}
+
+export function getModuleScope(uri: string): string | undefined {
+    let scope: string | undefined;
+
+    for (const connectorUri of moduleLibraryByUri.keys()) {
+        const prefix: string = connectorUri.endsWith("/") ? connectorUri : `${connectorUri}/`;
+
+        if (
+            (uri === connectorUri || uri.startsWith(prefix)) &&
+            (scope === undefined || connectorUri.length > scope.length)
+        ) {
+            scope = connectorUri;
+        }
+    }
+
+    return scope;
 }
 
 export function getModuleCount(): number {

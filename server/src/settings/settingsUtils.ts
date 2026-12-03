@@ -15,7 +15,13 @@ let serverSettings: ServerSettings = DefaultServerSettings;
 let hasConfigurationCapability: boolean = false;
 
 export async function initializeServerSettings(connection: LS.Connection): Promise<void> {
-    serverSettings = await fetchConfigurationSettings(connection);
+    const settings: ServerSettings = await fetchConfigurationSettings(connection);
+
+    if (serverSettings.isWorkspaceCacheAllowed && !settings.isWorkspaceCacheAllowed) {
+        PQLS.AnalysisUtils.clearCache();
+    }
+
+    serverSettings = settings;
 }
 
 export function createAnalysisSettings(
@@ -138,7 +144,10 @@ export function getServerSettings(): ServerSettings {
 }
 
 export function getLibrary(uri: string): PQLS.Library.ILibrary {
-    const cacheKey: string = LibraryUtils.createCacheKey(serverSettings.locale, serverSettings.mode);
+    const moduleScope: string | undefined = ModuleLibraryUtils.getModuleScope(uri);
+
+    const cacheKey: string = LibraryUtils.createCacheKey(serverSettings.locale, serverSettings.mode, moduleScope);
+
     const result: PQLS.Library.ILibrary | undefined = LibraryUtils.getLibrary(cacheKey);
 
     if (result) {
@@ -147,11 +156,12 @@ export function getLibrary(uri: string): PQLS.Library.ILibrary {
 
     return LibraryUtils.createLibraryAndSetCache(
         cacheKey,
+        LibraryUtils.createCacheKey(serverSettings.locale, serverSettings.mode, undefined),
         [
             LibrarySymbolUtils.getSymbolsForLocaleAndMode(serverSettings.locale, serverSettings.mode),
             ExternalLibraryUtils.getSymbols().flat(),
         ],
-        [ModuleLibraryUtils.getAsDynamicLibraryDefinitions(uri)],
+        [ModuleLibraryUtils.getAsDynamicLibraryDefinitions(moduleScope)],
     );
 }
 
