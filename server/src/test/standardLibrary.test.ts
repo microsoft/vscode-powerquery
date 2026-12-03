@@ -249,22 +249,84 @@ describe(`moduleLibraryUpdated`, () => {
         expect(sibling.libraryDefinitions.dynamicLibraryDefinitions().size).to.equal(0);
     });
 
-    it(`does not reuse analyses after module symbols change at the same document version`, async () => {
+    it(`retains parent definitions after a nested module is registered`, () => {
+        const symbols: PQLS.LibrarySymbol.LibrarySymbol[] = JSON.parse(additionalSymbolJsonStr);
+        ModuleLibraryUtils.onModuleAdded("file:///workspace/root", [{ ...symbols[0], name: "Parent.Contents" }]);
+
+        const parent: PQLS.Library.ILibrary = SettingsUtils.getLibrary("file:///workspace/root/nested/a.pq");
+        expect(SettingsUtils.getLibrary("file:///workspace/root/b.pq")).to.equal(parent);
+
+        ModuleLibraryUtils.onModuleAdded("file:///workspace/root/nested", [{ ...symbols[0], name: "Nested.Contents" }]);
+
+        LibraryUtils.clearCache();
+
+        expect([...parent.libraryDefinitions.dynamicLibraryDefinitions().keys()]).to.deep.equal(["Parent.Contents"]);
+
+        const nested: PQLS.Library.ILibrary = SettingsUtils.getLibrary("file:///workspace/root/nested/a.pq");
+        expect([...nested.libraryDefinitions.dynamicLibraryDefinitions().keys()]).to.deep.equal(["Nested.Contents"]);
+    });
+
+    it(`shares static definitions across scopes until library inputs change`, () => {
+        const symbols: PQLS.LibrarySymbol.LibrarySymbol[] = JSON.parse(additionalSymbolJsonStr);
+        ModuleLibraryUtils.onModuleAdded("file:///workspace/a", symbols);
+        ModuleLibraryUtils.onModuleAdded("file:///workspace/b", symbols);
+
+        const first: PQLS.Library.ILibrary = SettingsUtils.getLibrary("file:///workspace/a/query.pq");
+        const second: PQLS.Library.ILibrary = SettingsUtils.getLibrary("file:///workspace/b/query.pq");
+        expect(second).not.to.equal(first);
+
+        expect(second.libraryDefinitions.staticLibraryDefinitions).to.equal(
+            first.libraryDefinitions.staticLibraryDefinitions,
+        );
+
+        ExternalLibraryUtils.addLibaries(new Map([["SharedStaticTest", symbols]]));
+        LibraryUtils.clearCache();
+
+        try {
+            const updated: PQLS.Library.ILibrary = SettingsUtils.getLibrary("file:///workspace/a/query.pq");
+
+            expect(updated.libraryDefinitions.staticLibraryDefinitions).not.to.equal(
+                first.libraryDefinitions.staticLibraryDefinitions,
+            );
+
+            expect(updated.libraryDefinitions.staticLibraryDefinitions.has("ExtensionTest.Contents")).to.equal(true);
+            expect(first.libraryDefinitions.staticLibraryDefinitions.has("ExtensionTest.Contents")).to.equal(false);
+        } finally {
+            ExternalLibraryUtils.removeLibraries(["SharedStaticTest"]);
+        }
+    });
+
+    it(`refreshes cached signature help after the same module symbol changes`, async () => {
         const uri: string = "file:///workspace/root/query.pq";
         const scope: string = "file:///workspace/root";
         const symbols: PQLS.LibrarySymbol.LibrarySymbol[] = JSON.parse(additionalSymbolJsonStr);
-        const document: PQLS.TextDocument = PQLS.textDocument(uri, 1, "ExtensionTest.Contents");
+        const document: PQLS.TextDocument = PQLS.textDocument(uri, 1, "ExtensionTest.Contents(");
+        const position: Position = { line: 0, character: document.getText().length };
         ModuleLibraryUtils.onModuleAdded(scope, symbols);
 
+        const originalLibrary: PQLS.Library.ILibrary = SettingsUtils.getLibrary(uri);
+
         const originalSettings: AnalysisSettings = SettingsUtils.createAnalysisSettings(
-            SettingsUtils.getLibrary(uri),
+            originalLibrary,
             PQP.Trace.NoOpTraceManagerInstance,
         );
 
         const original: PQLS.Analysis = PQLS.AnalysisUtils.analysis(document, originalSettings);
         expect(PQLS.AnalysisUtils.analysis(document, originalSettings)).to.equal(original);
 
-        ModuleLibraryUtils.onModuleAdded(scope, [{ ...symbols[0], name: "Replacement.Contents" }]);
+        const before: PQP.Result<SignatureHelp | undefined, PQP.CommonError.CommonError> =
+            await original.getSignatureHelp(position, NoOpCancellationTokenInstance);
+
+        ResultUtils.assertIsOk(before);
+        expect(before.value?.signatures[0].parameters?.[0].label).to.equal("message");
+
+        const parameters: PQLS.LibrarySymbol.LibrarySymbol["functionParameters"] = symbols[0].functionParameters;
+        Assert.isDefined(parameters);
+
+        ModuleLibraryUtils.onModuleAdded(scope, [
+            { ...symbols[0], functionParameters: [{ ...parameters[0], name: "updatedMessage" }] },
+        ]);
+
         LibraryUtils.clearCache();
 
         const library: PQLS.Library.ILibrary = SettingsUtils.getLibrary(uri);
@@ -276,10 +338,16 @@ describe(`moduleLibraryUpdated`, () => {
 
         expect(updated).not.to.equal(original);
 
+        const after: PQP.Result<SignatureHelp | undefined, PQP.CommonError.CommonError> =
+            await updated.getSignatureHelp(position, NoOpCancellationTokenInstance);
+
+        ResultUtils.assertIsOk(after);
+        expect(after.value?.signatures[0].parameters?.[0].label).to.equal("updatedMessage");
+
         await assertHoverContentEquals(
-            "Replacement.Con|tents",
-            "[library function] Replacement.Contents: (message: optional nullable text) => any",
-            library,
+            "ExtensionTest.Con|tents",
+            "[library function] ExtensionTest.Contents: (message: optional nullable text) => any",
+            originalLibrary,
         );
     });
 

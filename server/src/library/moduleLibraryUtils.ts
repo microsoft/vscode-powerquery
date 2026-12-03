@@ -10,13 +10,12 @@ export function clearCache(): void {
 }
 
 export function getAsDynamicLibraryDefinitions(
-    uri: string,
+    scope: string | undefined,
 ): () => ReadonlyMap<string, PQLS.Library.TLibraryDefinition> {
-    return () => {
-        const scope: string | undefined = getModuleScope(uri);
+    const definitions: ReadonlyMap<string, PQLS.Library.TLibraryDefinition> =
+        scope === undefined ? new Map() : (moduleLibraryByUri.get(scope) ?? new Map());
 
-        return scope === undefined ? new Map() : (moduleLibraryByUri.get(scope) ?? new Map());
-    };
+    return () => definitions;
 }
 
 export function getModuleScope(uri: string): string | undefined {

@@ -144,11 +144,9 @@ export function getServerSettings(): ServerSettings {
 }
 
 export function getLibrary(uri: string): PQLS.Library.ILibrary {
-    const cacheKey: string = LibraryUtils.createCacheKey(
-        serverSettings.locale,
-        serverSettings.mode,
-        ModuleLibraryUtils.getModuleScope(uri),
-    );
+    const moduleScope: string | undefined = ModuleLibraryUtils.getModuleScope(uri);
+
+    const cacheKey: string = LibraryUtils.createCacheKey(serverSettings.locale, serverSettings.mode, moduleScope);
 
     const result: PQLS.Library.ILibrary | undefined = LibraryUtils.getLibrary(cacheKey);
 
@@ -158,11 +156,12 @@ export function getLibrary(uri: string): PQLS.Library.ILibrary {
 
     return LibraryUtils.createLibraryAndSetCache(
         cacheKey,
+        LibraryUtils.createCacheKey(serverSettings.locale, serverSettings.mode, undefined),
         [
             LibrarySymbolUtils.getSymbolsForLocaleAndMode(serverSettings.locale, serverSettings.mode),
             ExternalLibraryUtils.getSymbols().flat(),
         ],
-        [ModuleLibraryUtils.getAsDynamicLibraryDefinitions(uri)],
+        [ModuleLibraryUtils.getAsDynamicLibraryDefinitions(moduleScope)],
     );
 }
 
