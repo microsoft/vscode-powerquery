@@ -29,10 +29,10 @@
         "node": ">=26.13.1"
     },
     "dependencies": {
-        "@microsoft/powerquery-formatter": "^5.1.0",
-        "@microsoft/powerquery-language-services": "^5.1.0",
-        "@microsoft/powerquery-parser": "^5.1.0",
-        "vscode-languageserver": "^11.0.0",
+        "@microsoft/powerquery-formatter": "^6.0.0",
+        "@microsoft/powerquery-language-services": "^6.0.0",
+        "@microsoft/powerquery-parser": "^6.0.0",
+        "vscode-languageserver": "^11.0.2",
         "vscode-languageserver-textdocument": "^1.0.16",
         "vscode-languageserver-types": "^3.18.5"
     },
