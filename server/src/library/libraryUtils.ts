@@ -19,17 +19,28 @@ export const SdkLibrarySymbols: ReadonlyMap<string, ReadonlyArray<PQLS.LibrarySy
 ]);
 
 export function clearCache(): void {
+    // PQLS replaces cached analyses on the next request when their library identity changes.
     libraryByCacheKey.clear();
+    staticDefinitionsByCacheKey.clear();
 }
 
-export function createCacheKey(locale: string, mode: string): string {
-    return `${locale};${mode}`;
+export function createCacheKey(locale: string, mode: string, moduleScope: string | undefined): string {
+    return JSON.stringify([locale, mode, moduleScope]);
 }
 
 export function createLibrary(
     staticLibraryDefinitionCollection: ReadonlyArray<ReadonlyArray<PQLS.LibrarySymbol.LibrarySymbol>>,
     dynamicLibraryDefinitionCollection: ReadonlyArray<() => ReadonlyMap<string, PQLS.Library.TLibraryDefinition>>,
 ): PQLS.Library.ILibrary {
+    return createLibraryWithDefinitions(
+        createStaticLibraryDefinitions(staticLibraryDefinitionCollection),
+        dynamicLibraryDefinitionCollection,
+    );
+}
+
+function createStaticLibraryDefinitions(
+    staticLibraryDefinitionCollection: ReadonlyArray<ReadonlyArray<PQLS.LibrarySymbol.LibrarySymbol>>,
+): ReadonlyMap<string, PQLS.Library.TLibraryDefinition> {
     const staticLibraryDefinitions: Map<string, PQLS.Library.TLibraryDefinition> = new Map();
 
     for (const collection of staticLibraryDefinitionCollection) {
@@ -38,6 +49,13 @@ export function createLibrary(
         }
     }
 
+    return staticLibraryDefinitions;
+}
+
+function createLibraryWithDefinitions(
+    staticLibraryDefinitions: ReadonlyMap<string, PQLS.Library.TLibraryDefinition>,
+    dynamicLibraryDefinitionCollection: ReadonlyArray<() => ReadonlyMap<string, PQLS.Library.TLibraryDefinition>>,
+): PQLS.Library.ILibrary {
     const dynamicLibraryDefinitions: () => ReadonlyMap<string, PQLS.Library.TLibraryDefinition> = () => {
         const result: Map<string, PQLS.Library.TLibraryDefinition> = new Map();
 
@@ -68,11 +86,20 @@ export function createLibrary(
 
 export function createLibraryAndSetCache(
     cacheKey: string,
+    staticCacheKey: string,
     staticLibraryDefinitionCollection: ReadonlyArray<ReadonlyArray<PQLS.LibrarySymbol.LibrarySymbol>>,
     dynamicLibraryDefinitionCollection: ReadonlyArray<() => ReadonlyMap<string, PQLS.Library.TLibraryDefinition>>,
 ): PQLS.Library.ILibrary {
-    const library: PQLS.Library.ILibrary = createLibrary(
-        staticLibraryDefinitionCollection,
+    let staticLibraryDefinitions: ReadonlyMap<string, PQLS.Library.TLibraryDefinition> | undefined =
+        staticDefinitionsByCacheKey.get(staticCacheKey);
+
+    if (staticLibraryDefinitions === undefined) {
+        staticLibraryDefinitions = createStaticLibraryDefinitions(staticLibraryDefinitionCollection);
+        staticDefinitionsByCacheKey.set(staticCacheKey, staticLibraryDefinitions);
+    }
+
+    const library: PQLS.Library.ILibrary = createLibraryWithDefinitions(
+        staticLibraryDefinitions,
         dynamicLibraryDefinitionCollection,
     );
 
@@ -86,3 +113,4 @@ export function getLibrary(cacheKey: string): PQLS.Library.ILibrary | undefined 
 }
 
 const libraryByCacheKey: Map<string, PQLS.Library.ILibrary> = new Map();
+const staticDefinitionsByCacheKey: Map<string, ReadonlyMap<string, PQLS.Library.TLibraryDefinition>> = new Map();
