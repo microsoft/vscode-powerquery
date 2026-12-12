@@ -29,9 +29,9 @@
         "vscode": "^1.146.0"
     },
     "dependencies": {
-        "@microsoft/powerquery-language-services": "^5.1.0",
-        "@microsoft/powerquery-parser": "^5.1.0",
-        "vscode-languageclient": "^11.0.0"
+        "@microsoft/powerquery-language-services": "^6.1.0",
+        "@microsoft/powerquery-parser": "^6.1.0",
+        "vscode-languageclient": "^12.0.0"
     },
     "devDependencies": {
         "@vscode/test-cli": "^0.0.15",
