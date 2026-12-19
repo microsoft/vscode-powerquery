@@ -34,7 +34,7 @@
         "vscode-languageclient": "^11.0.0"
     },
     "devDependencies": {
-        "@vscode/test-cli": "^0.0.15",
+        "@vscode/test-cli": "^0.0.16",
         "@vscode/test-electron": "^3.1.0",
         "npm-check-updates": "^23.1.1"
     },
