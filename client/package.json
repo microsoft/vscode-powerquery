@@ -29,13 +29,13 @@
         "vscode": "^1.146.0"
     },
     "dependencies": {
-        "@microsoft/powerquery-language-services": "^5.1.0",
-        "@microsoft/powerquery-parser": "^5.1.0",
-        "vscode-languageclient": "^11.0.0"
+        "@microsoft/powerquery-language-services": "^6.1.0",
+        "@microsoft/powerquery-parser": "^6.1.0",
+        "vscode-languageclient": "^12.0.0"
     },
     "devDependencies": {
-        "@vscode/test-cli": "^0.0.15",
-        "@vscode/test-electron": "^3.1.0",
+        "@vscode/test-cli": "^0.0.16",
+        "@vscode/test-electron": "^4.0.0",
         "npm-check-updates": "^23.1.1"
     },
     "//": "Remove the @vscode/test-cli Mocha override once @vscode/test-cli publishes a release with Mocha 12 support.",
